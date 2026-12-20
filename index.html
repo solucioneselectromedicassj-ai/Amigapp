@@ -130,6 +130,7 @@ async function group(){
     const rev=(t,a,d)=>`<div class="reveal"><div>${t}<br>Tocá para ver a quién le regala</div><div class="hid" style="display:none"><div class="n">${esc(a)}</div><div style="color:#555">${d?'💡 '+esc(d):''}</div></div></div>`;
     body=`<div class="card">${rev('Hola '+esc(me.nombre)+' 👋',me.amigo,me.amigo_deseos)}
       <div class="small">Es secreto: no se lo cuentes a nadie 🤫</div></div>`
+      +(st.admin?`<div class="card"><b>Avisale al grupo</b><div class="meta">Mandá un mensaje por WhatsApp para que todos entren a ver a quién les tocó.</div><button class="wa" id="av">Avisar por WhatsApp</button></div>`:'')
       +(me.a_cargo.length?`<div class="card"><b>Tus anotados</b>${me.a_cargo.map(c=>rev(esc(c.nombre),c.amigo,c.amigo_deseos)).join('')}</div>`:'');
   }else{
     body=`<div class="card"><b>Listo, ${esc(me.nombre)} 🎉</b>
@@ -163,6 +164,10 @@ async function group(){
   const es=$('#es');if(es)es.onclick=async()=>{
     es.disabled=true;
     try{await rpc('ai_editar_grupo',{p_codigo:code,p_admin_token:st.admin,p_nombre:$('#en').value,p_monto:$('#em').value,p_fecha:$('#ef').value});group()}catch(e){$('#ee').textContent=e.message;es.disabled=false}
+  };
+  const av=$('#av');if(av)av.onclick=()=>{
+    const t=`🎉 ¡Ya se hizo el sorteo del amigo invisible "${info.nombre}"! Entrá desde el mismo celular donde te anotaste para ver a quién te tocó (es secreto 🤫):\n${link(code)}`;
+    window.open('https://wa.me/?text='+encodeURIComponent(t),'_blank');
   };
   const cp=$('#cp');if(cp)cp.onclick=async()=>{try{await navigator.clipboard.writeText(link(code));cp.textContent='¡Link copiado!'}catch{prompt('Copiá el link:',link(code))}};
   const sh=$('#sh');if(sh)sh.onclick=()=>waShare(code,info.nombre,info.monto);
