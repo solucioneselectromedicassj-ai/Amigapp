@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#b3212b">
+<title>Amigo Invisible 🎁</title>
+<meta property="og:title" content="Amigo Invisible 🎁">
+<meta property="og:description" content="Entrá y sumate al sorteo de amigo invisible.">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg">
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:linear-gradient(160deg,#b3212b,#7a1520);min-height:100vh;color:#222;padding:env(safe-area-inset-top) 0 40px}
+.wrap{max-width:460px;margin:0 auto;padding:18px}
+h1{color:#fff;text-align:center;margin:10px 0 4px;font-size:28px}
+.sub{color:#ffd9dc;text-align:center;margin:0 0 18px;font-size:14px}
+.card{background:#fff;border-radius:16px;padding:18px;margin-bottom:14px;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+label{display:block;font-size:13px;font-weight:600;margin:12px 0 4px;color:#555}
+input,textarea{width:100%;padding:12px;border:1.5px solid #ddd;border-radius:10px;font-size:16px;font-family:inherit}
+input:focus,textarea:focus{outline:none;border-color:#b3212b}
+button{width:100%;padding:14px;border:0;border-radius:12px;font-size:16px;font-weight:700;cursor:pointer;margin-top:14px;background:#b3212b;color:#fff}
+button.sec{background:#eee;color:#333}
+button.wa{background:#25d366;color:#fff}
+button:disabled{opacity:.5}
+.err{color:#b3212b;font-size:14px;margin-top:10px;min-height:18px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.chip{background:#fbeaea;color:#7a1520;border-radius:20px;padding:6px 12px;font-size:14px;display:flex;align-items:center;gap:6px}
+.chip b{cursor:pointer;color:#b3212b}
+.meta{color:#666;font-size:14px;margin:4px 0}
+.reveal{background:#fff7e6;border:2px dashed #e0a100;border-radius:14px;padding:22px;text-align:center;cursor:pointer}
+.reveal .n{font-size:30px;font-weight:800;color:#b3212b;margin:6px 0}
+.small{font-size:13px;color:#777;text-align:center;margin-top:10px}
+a{color:#b3212b}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🎁 Amigo Invisible</h1>
+  <p class="sub" id="sub">Sorteo fácil, por WhatsApp</p>
+  <div id="app"></div>
+</div>
+<script>
+const SB='https://drfyicdwwltzzahqixlz.supabase.co';
+const KEY='sb_publishable_9DU6hvjx2-eepNWCEKZG-A_KAStWM_k';
+const $=s=>document.querySelector(s);
+const app=$('#app');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function rpc(fn,args){
+  const r=await fetch(`${SB}/rest/v1/rpc/${fn}`,{method:'POST',headers:{apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify(args)});
+  const j=await r.json().catch(()=>null);
+  if(!r.ok) throw new Error((j&&j.message)||'Error de conexión');
+  return j;
+}
+const store={
+  get(c){try{return JSON.parse(localStorage.getItem('ai_'+c))||{}}catch{return{}}},
+  set(c,v){try{localStorage.setItem('ai_'+c,JSON.stringify(v))}catch{}},
+  list(){try{return Object.keys(localStorage).filter(k=>k.startsWith('ai_')).map(k=>k.slice(3))}catch{return[]}}
+};
+const code=(new URLSearchParams(location.search).get('g')||'').toUpperCase().trim();
+let timer=null;
+
+function link(c){return location.origin+location.pathname+'?g='+c}
+function waShare(c,nombre,monto){
+  const t=`🎁 Te invito al amigo invisible "${nombre}"${monto?` (regalo de ${monto})`:''}. Entrá acá, poné tu nombre y listo:\n${link(c)}`;
+  window.open('https://wa.me/?text='+encodeURIComponent(t),'_blank');
+}
+
+function home(){
+  clearInterval(timer);
+  const mis=store.list();
+  app.innerHTML=`
+  <div class="card">
+    <b>Crear un amigo invisible</b>
+    <label>Nombre del grupo</label><input id="n" placeholder="Navidad familia" maxlength="60">
+    <label>Tu nombre (vas a participar)</label><input id="o" placeholder="Pablo" maxlength="40">
+    <label>Monto del regalo (opcional)</label><input id="m" placeholder="$15.000" maxlength="40">
+    <label>Fecha de entrega (opcional)</label><input id="f" placeholder="24/12 a las 21 hs" maxlength="40">
+    <button id="go">Crear y compartir</button>
+    <div class="err" id="e"></div>
+  </div>
+  ${mis.length?`<div class="card"><b>Mis grupos</b><div class="chips">${mis.map(c=>`<a class="chip" href="?g=${esc(c)}">${esc(c)}</a>`).join('')}</div></div>`:''}`;
+  $('#go').onclick=async()=>{
+    const b=$('#go');b.disabled=true;$('#e').textContent='';
+    try{
+      const r=await rpc('ai_crear_grupo',{p_nombre:$('#n').value,p_monto:$('#m').value,p_fecha:$('#f').value,p_organizador:$('#o').value});
+      store.set(r.codigo,{token:r.token,admin:r.admin_token});
+      location.href='?g='+r.codigo;
+    }catch(e){$('#e').textContent=e.message;b.disabled=false}
+  };
+}
+
+async function group(){
+  let info;
+  try{info=await rpc('ai_info_grupo',{p_codigo:code})}catch(e){app.innerHTML=`<div class="card">${esc(e.message)}</div>`;return}
+  if(!info){app.innerHTML=`<div class="card">No encontré ese grupo. <a href="./">Crear uno nuevo</a></div>`;return}
+  const st=store.get(code);
+  let me=null;
+  if(st.token){try{me=await rpc('ai_mi_estado',{p_codigo:code,p_token:st.token})}catch{}}
+  $('#sub').textContent=info.nombre;
+  const head=`<div class="card"><b>${esc(info.nombre)}</b>
+    ${info.monto?`<div class="meta">💰 Regalo: ${esc(info.monto)}</div>`:''}
+    ${info.fecha?`<div class="meta">📅 ${esc(info.fecha)}</div>`:''}
+    <div class="meta">👥 ${info.participantes.length} participante${info.participantes.length==1?'':'s'}</div>
+    <div class="chips">${info.participantes.map(n=>`<span class="chip">${esc(n)}${st.admin&&!info.sorteado?` <b data-q="${esc(n)}">✕</b>`:''}</span>`).join('')}</div>
+  </div>`;
+
+  if(!me){
+    if(info.sorteado){app.innerHTML=head+`<div class="card">El sorteo ya se hizo y vos no estabas en la lista. Si ya participabas, abrí el link desde el mismo celular donde te anotaste.</div>`;return}
+    app.innerHTML=head+`<div class="card"><b>Sumate al sorteo</b>
+      <label>Tu nombre</label><input id="nm" maxlength="40" placeholder="Tu nombre">
+      <label>Ideas de regalo (opcional)</label><textarea id="d" rows="2" maxlength="200" placeholder="Me gustan los libros, el mate, el café…"></textarea>
+      <button id="j">Entrar</button><div class="err" id="e"></div></div>`;
+    $('#j').onclick=async()=>{
+      const b=$('#j');b.disabled=true;$('#e').textContent='';
+      try{const r=await rpc('ai_unirse',{p_codigo:code,p_nombre:$('#nm').value,p_deseos:$('#d').value});
+        store.set(code,{...st,token:r.token});group();
+      }catch(e){$('#e').textContent=e.message;b.disabled=false}
+    };
+    startPoll(info.sorteado);return;
+  }
+
+  let body='';
+  if(info.sorteado){
+    const rev=(t,a,d)=>`<div class="reveal"><div>${t}<br>Tocá para ver a quién le regala</div><div class="hid" style="display:none"><div class="n">${esc(a)}</div><div style="color:#555">${d?'💡 '+esc(d):''}</div></div></div>`;
+    body=`<div class="card">${rev('Hola '+esc(me.nombre)+' 👋',me.amigo,me.amigo_deseos)}
+      <div class="small">Es secreto: no se lo cuentes a nadie 🤫</div></div>`
+      +(me.a_cargo.length?`<div class="card"><b>Tus anotados</b>${me.a_cargo.map(c=>rev(esc(c.nombre),c.amigo,c.amigo_deseos)).join('')}</div>`:'');
+  }else{
+    body=`<div class="card"><b>Listo, ${esc(me.nombre)} 🎉</b>
+      <div class="meta">Ya estás anotado. Cuando todos entren, el organizador hace el sorteo y vas a ver acá a quién te tocó (volvé a abrir este link).</div>
+      <button class="wa" id="sh">Invitar por WhatsApp</button>
+    </div>
+    <div class="card"><b>¿Alguien sin celular o un chico?</b>
+      <div class="meta">Anotalo vos. Después vas a ver acá a quién le toca regalar.</div>
+      ${me.a_cargo.length?`<div class="chips">${me.a_cargo.map(c=>`<span class="chip">${esc(c.nombre)} <b data-qc="${esc(c.nombre)}">✕</b></span>`).join('')}</div>`:''}
+      <label>Nombre</label><input id="cn" maxlength="40" placeholder="Nombre de la persona">
+      <label>Ideas de regalo (opcional)</label><input id="cd" maxlength="200" placeholder="Le gustan los autos, el dibujo…">
+      <button class="sec" id="ca">Anotar</button><div class="err" id="ce"></div>
+    </div>
+    ${st.admin?`<div class="card"><button id="sort" style="margin-top:0" ${info.participantes.length<3?'disabled':''}>🎲 Hacer el sorteo ${info.participantes.length<3?'(mínimo 3)':''}</button><div class="err" id="e"></div></div>`:''}`;
+  }
+  app.innerHTML=head+body;
+  document.querySelectorAll('[data-q]').forEach(el=>el.onclick=async()=>{
+    if(!confirm('¿Quitar a '+el.dataset.q+'?'))return;
+    try{await rpc('ai_quitar',{p_codigo:code,p_admin_token:st.admin,p_nombre:el.dataset.q});group()}catch(e){alert(e.message)}
+  });
+  document.querySelectorAll('.reveal').forEach(el=>el.onclick=()=>{el.querySelector('.hid').style.display='block'});
+  document.querySelectorAll('[data-qc]').forEach(el=>el.onclick=async()=>{
+    try{await rpc('ai_quitar_a_cargo',{p_codigo:code,p_token:st.token,p_nombre:el.dataset.qc});group()}catch(e){alert(e.message)}
+  });
+  const ca=$('#ca');if(ca)ca.onclick=async()=>{
+    ca.disabled=true;$('#ce').textContent='';
+    try{await rpc('ai_agregar_a_cargo',{p_codigo:code,p_token:st.token,p_nombre:$('#cn').value,p_deseos:$('#cd').value});group()}catch(e){$('#ce').textContent=e.message;ca.disabled=false}
+  };
+  const sh=$('#sh');if(sh)sh.onclick=()=>waShare(code,info.nombre,info.monto);
+  const so=$('#sort');if(so)so.onclick=async()=>{
+    if(!confirm('¿Hacer el sorteo ahora? Después no se puede anotar nadie más.'))return;
+    so.disabled=true;
+    try{await rpc('ai_sortear',{p_codigo:code,p_admin_token:st.admin});group()}catch(e){$('#e').textContent=e.message;so.disabled=false}
+  };
+  startPoll(info.sorteado);
+}
+function startPoll(done){
+  clearInterval(timer);
+  if(done)return;
+  timer=setInterval(()=>{if(document.activeElement&&/INPUT|TEXTAREA/.test(document.activeElement.tagName))return;group()},12000);
+}
+code?group():home();
+</script>
+</body>
+</html>
