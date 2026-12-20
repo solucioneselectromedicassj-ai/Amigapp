@@ -102,6 +102,11 @@ async function group(){
     ${info.monto?`<div class="meta">💰 Regalo: ${esc(info.monto)}</div>`:''}
     ${info.fecha?`<div class="meta">📅 ${esc(info.fecha)}</div>`:''}
     <div class="meta">👥 ${info.participantes.length} participante${info.participantes.length==1?'':'s'}</div>
+    ${st.admin?`<button class="sec" id="ed" style="margin-top:8px;padding:8px;font-size:14px">✏️ Editar datos del grupo</button>
+    <div id="edf" style="display:none"><label>Nombre del grupo</label><input id="en" maxlength="60" value="${esc(info.nombre)}">
+      <label>Monto del regalo</label><input id="em" maxlength="40" value="${esc(info.monto)}">
+      <label>Fecha</label><input id="ef" maxlength="40" value="${esc(info.fecha)}">
+      <button id="es">Guardar cambios</button><div class="err" id="ee"></div></div>`:''}
     <div class="chips">${info.participantes.map(n=>`<span class="chip">${esc(n)}${st.admin&&!info.sorteado?` <b data-q="${esc(n)}">✕</b>`:''}</span>`).join('')}</div>
   </div>`;
 
@@ -153,6 +158,11 @@ async function group(){
   const ca=$('#ca');if(ca)ca.onclick=async()=>{
     ca.disabled=true;$('#ce').textContent='';
     try{await rpc('ai_agregar_a_cargo',{p_codigo:code,p_token:st.token,p_nombre:$('#cn').value,p_deseos:$('#cd').value});group()}catch(e){$('#ce').textContent=e.message;ca.disabled=false}
+  };
+  const ed=$('#ed');if(ed)ed.onclick=()=>{$('#edf').style.display='block';ed.style.display='none'};
+  const es=$('#es');if(es)es.onclick=async()=>{
+    es.disabled=true;
+    try{await rpc('ai_editar_grupo',{p_codigo:code,p_admin_token:st.admin,p_nombre:$('#en').value,p_monto:$('#em').value,p_fecha:$('#ef').value});group()}catch(e){$('#ee').textContent=e.message;es.disabled=false}
   };
   const cp=$('#cp');if(cp)cp.onclick=async()=>{try{await navigator.clipboard.writeText(link(code));cp.textContent='¡Link copiado!'}catch{prompt('Copiá el link:',link(code))}};
   const sh=$('#sh');if(sh)sh.onclick=()=>waShare(code,info.nombre,info.monto);
