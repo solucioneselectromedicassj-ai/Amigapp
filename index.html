@@ -122,22 +122,39 @@ async function group(){
 
   let body='';
   if(info.sorteado){
-    body=`<div class="card"><div class="reveal" id="rv"><div>Hola ${esc(me.nombre)} 👋<br>Tocá para ver a quién le regalás</div><div class="n" id="rn" style="display:none">${esc(me.amigo)}</div>
-      <div id="rd" style="display:none;color:#555">${me.amigo_deseos?'💡 '+esc(me.amigo_deseos):''}</div></div>
-      <div class="small">Es secreto: no se lo cuentes a nadie 🤫</div></div>`;
+    const rev=(t,a,d)=>`<div class="reveal"><div>${t}<br>Tocá para ver a quién le regala</div><div class="hid" style="display:none"><div class="n">${esc(a)}</div><div style="color:#555">${d?'💡 '+esc(d):''}</div></div></div>`;
+    body=`<div class="card">${rev('Hola '+esc(me.nombre)+' 👋',me.amigo,me.amigo_deseos)}
+      <div class="small">Es secreto: no se lo cuentes a nadie 🤫</div></div>`
+      +(me.a_cargo.length?`<div class="card"><b>Tus anotados</b>${me.a_cargo.map(c=>rev(esc(c.nombre),c.amigo,c.amigo_deseos)).join('')}</div>`:'');
   }else{
     body=`<div class="card"><b>Listo, ${esc(me.nombre)} 🎉</b>
       <div class="meta">Ya estás anotado. Cuando todos entren, el organizador hace el sorteo y vas a ver acá a quién te tocó (volvé a abrir este link).</div>
       <button class="wa" id="sh">Invitar por WhatsApp</button>
-      ${st.admin?`<button id="sort" ${info.participantes.length<3?'disabled':''}>🎲 Hacer el sorteo ${info.participantes.length<3?'(mínimo 3)':''}</button><div class="err" id="e"></div>`:''}
-    </div>`;
+      <button class="sec" id="cp">Copiar link</button>
+    </div>
+    <div class="card"><b>¿Alguien sin celular o un chico?</b>
+      <div class="meta">Anotalo vos. Después vas a ver acá a quién le toca regalar.</div>
+      ${me.a_cargo.length?`<div class="chips">${me.a_cargo.map(c=>`<span class="chip">${esc(c.nombre)} <b data-qc="${esc(c.nombre)}">✕</b></span>`).join('')}</div>`:''}
+      <label>Nombre</label><input id="cn" maxlength="40" placeholder="Nombre de la persona">
+      <label>Ideas de regalo (opcional)</label><input id="cd" maxlength="200" placeholder="Le gustan los autos, el dibujo…">
+      <button class="sec" id="ca">Anotar</button><div class="err" id="ce"></div>
+    </div>
+    ${st.admin?`<div class="card"><button id="sort" style="margin-top:0" ${info.participantes.length<3?'disabled':''}>🎲 Hacer el sorteo ${info.participantes.length<3?'(mínimo 3)':''}</button><div class="err" id="e"></div></div>`:''}`;
   }
   app.innerHTML=head+body;
   document.querySelectorAll('[data-q]').forEach(el=>el.onclick=async()=>{
     if(!confirm('¿Quitar a '+el.dataset.q+'?'))return;
     try{await rpc('ai_quitar',{p_codigo:code,p_admin_token:st.admin,p_nombre:el.dataset.q});group()}catch(e){alert(e.message)}
   });
-  const rv=$('#rv');if(rv)rv.onclick=()=>{$('#rn').style.display='block';$('#rd').style.display='block'};
+  document.querySelectorAll('.reveal').forEach(el=>el.onclick=()=>{el.querySelector('.hid').style.display='block'});
+  document.querySelectorAll('[data-qc]').forEach(el=>el.onclick=async()=>{
+    try{await rpc('ai_quitar_a_cargo',{p_codigo:code,p_token:st.token,p_nombre:el.dataset.qc});group()}catch(e){alert(e.message)}
+  });
+  const ca=$('#ca');if(ca)ca.onclick=async()=>{
+    ca.disabled=true;$('#ce').textContent='';
+    try{await rpc('ai_agregar_a_cargo',{p_codigo:code,p_token:st.token,p_nombre:$('#cn').value,p_deseos:$('#cd').value});group()}catch(e){$('#ce').textContent=e.message;ca.disabled=false}
+  };
+  const cp=$('#cp');if(cp)cp.onclick=async()=>{try{await navigator.clipboard.writeText(link(code));cp.textContent='¡Link copiado!'}catch{prompt('Copiá el link:',link(code))}};
   const sh=$('#sh');if(sh)sh.onclick=()=>waShare(code,info.nombre,info.monto);
   const so=$('#sort');if(so)so.onclick=async()=>{
     if(!confirm('¿Hacer el sorteo ahora? Después no se puede anotar nadie más.'))return;
