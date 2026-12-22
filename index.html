@@ -58,6 +58,8 @@ const store={
   list(){try{return Object.keys(localStorage).filter(k=>k.startsWith('ai_')).map(k=>k.slice(3))}catch{return[]}}
 };
 const code=(new URLSearchParams(location.search).get('g')||'').toUpperCase().trim();
+{const tp=new URLSearchParams(location.search).get('t');
+if(tp&&code){store.set(code,{...store.get(code),token:tp});history.replaceState(null,'','?g='+code)}}
 let timer=null;
 
 function link(c){return location.origin+location.pathname+'?g='+c}
